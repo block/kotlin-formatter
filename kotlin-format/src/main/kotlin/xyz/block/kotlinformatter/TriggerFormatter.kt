@@ -2,6 +2,7 @@ package xyz.block.kotlinformatter
 
 import java.io.*
 import java.util.concurrent.atomic.AtomicLong
+import xyz.block.kotlinformatter.Formatter.FileType
 
 internal class TriggerFormatter(private val formatter: Formatter) {
   private val charsProcessed = AtomicLong(0)
@@ -12,7 +13,9 @@ internal class TriggerFormatter(private val formatter: Formatter) {
     return try {
       val code = formattable.read()
 
-      val formattedCode = formatter.format(code)
+      // Stdin has no extension; preserve its support for script snippets.
+      val fileType = if (formattable is FormattableStdStreams) FileType.SCRIPT else FileType.forFileName(fileName)
+      val formattedCode = formatter.format(code, fileType)
       charsProcessed.addAndGet(code.length.toLong())
 
       when {

@@ -1,12 +1,12 @@
 [versions]
 clikt = "5.1.0"
-dependencyAnalysis = "3.7.0"
+dependencyAnalysis = "3.21.0"
 develocity = "4.4.0"
 java = "17"
 junitJupiter = "6.0.3"
 junitPlatform = "6.0.3"
 kotlin = "2.3.20"
-ktfmt = "0.64"
+ktfmt = "0.65.1"
 mavenPublish = "0.36.0"
 mordant = "3.0.2"
 shadow = "9.4.1"
@@ -17,12 +17,13 @@ clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
 cliktCore = { module = "com.github.ajalt.clikt:clikt-core", version.ref = "clikt" }
 dependencyAnalysisPlugin = { module = "com.autonomousapps:dependency-analysis-gradle-plugin", version.ref = "dependencyAnalysis" }
 develocityPlugin = { module = "com.gradle:develocity-gradle-plugin", version.ref = "develocity" }
+guava = { module = "com.google.guava:guava", version = "33.5.0-jre" }
 junitApi = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junitJupiter" }
 junitEngine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junitJupiter" }
 junitLauncher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 junitParams = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junitJupiter" }
 kotlinStdLib = { module = "org.jetbrains.kotlin:kotlin-stdlib" }
-ktfmt = { module = "com.facebook:ktfmt", version.ref = "ktfmt" }
+ktfmt = { module = "org.jetbrains.kotlinx:ktfmt", version.ref = "ktfmt" }
 mordantCore = { module = "com.github.ajalt.mordant:mordant-core", version.ref = "mordant" }
 
 [plugins]
