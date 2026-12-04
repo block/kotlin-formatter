@@ -11,6 +11,14 @@
 ### Fixed:
 - Nothing yet!
 
+## [1.9.0] - 2026-12-03
+
+### New:
+- ktfmt updated to 0.65.1
+
+### Fixed:
+- Updated dependency analysis to 3.21 to handle Kotlin 2.4 metadata
+
 ## [1.8.0] - 2026-08-27
 
 ### New:

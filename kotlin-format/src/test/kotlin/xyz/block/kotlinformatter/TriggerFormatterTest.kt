@@ -1,5 +1,6 @@
 package xyz.block.kotlinformatter
 
+import xyz.block.kotlinformatter.Formatter.FileType
 import xyz.block.kotlinformatter.TriggerFormatter.Companion.FormattingResult
 import java.io.File
 import kotlin.io.path.name
@@ -11,7 +12,7 @@ class TriggerFormatterTest {
   // Replacing 4 spaces with 2 spaces
   private val testFormatter =
     object : Formatter {
-      override fun format(code: String): String {
+      override fun format(code: String, fileType: FileType): String {
         return code.replace("    ", "  ")
       }
     }
@@ -54,6 +55,28 @@ class TriggerFormatterTest {
       assertThat(file.readText()).isEqualTo(formattedCode)
       // Check that change is not staged
       assertThat(GitStagingService.getUnstagedFiles().map { it.name }).containsExactly("Test.kt")
+    }
+  }
+
+  @Test
+  fun `formats script files and staged script blobs`(@TempDir tempDir: File) {
+    TestUtils.withWorkingDir(tempDir) {
+      val code = "println( 42 )\n"
+      val expected = "println(42)\n"
+      val file = tempDir.resolve("Test.kts").apply { writeText(code) }
+      GitProcessRunner.run("init")
+      GitProcessRunner.run("add", file.path)
+      val hash = GitProcessRunner.run("rev-parse", ":${file.name}").trim()
+      val blob = FormattableBlob(file.toPath().fileName, "100644", hash)
+      val formatter = TriggerFormatter(Ktfmt())
+      val configs = FormattingConfigs.forWorkingDir(emptyList())
+
+      formatter.format(blob, configs)
+      assertThat(GitProcessRunner.run("show", ":${file.name}")).isEqualTo(expected)
+      assertThat(file.readText()).isEqualTo(code)
+
+      formatter.format(FormattableFile(file), configs)
+      assertThat(file.readText()).isEqualTo(expected)
     }
   }
 
@@ -128,7 +151,7 @@ class TriggerFormatterTest {
       val formattingException = RuntimeException("Formatter failed")
       val failingFormatter =
         object : Formatter {
-          override fun format(code: String): String {
+          override fun format(code: String, fileType: FileType): String {
             throw formattingException
           }
         }

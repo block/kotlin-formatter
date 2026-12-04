@@ -117,6 +117,27 @@ class CliTest {
   }
 
   @Test
+  fun `formats a script statement from stdin`() {
+    val inputStream = ByteArrayInputStream("println( \"script\" )\n".toByteArray())
+
+    val result = Cli(inputStream).test("--set-exit-if-changed -")
+
+    assertThat(result.stdout).isEqualTo("println(\"script\")\n")
+    assertThat(result.statusCode).isEqualTo(ExitCode.FILE_CHANGED)
+  }
+
+  @Test
+  fun `rejects a script statement in a Kotlin source file`(@TempDir tempDir: File) {
+    val code = "println( \"script\" )\n"
+    val file = tempDir.resolve("NotAScript.kt").apply { writeText(code) }
+
+    val result = Cli().test(listOf(file.path))
+
+    assertThat(result.statusCode).isEqualTo(ExitCode.FAILURE)
+    assertThat(file.readText()).isEqualTo(code)
+  }
+
+  @Test
   fun `with --dry-run - doesn't format files`(@TempDir tempDir: File) {
     val testDir = TestFixtures.setupTestDirectory(tempDir)
     val result = Cli().test("--dry-run ${testDir.mainExample1}")
