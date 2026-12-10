@@ -1,6 +1,6 @@
 package xyz.block.kotlinformatter
 
-internal interface Formattable {
+internal sealed interface Formattable {
   fun name(): String
 
   fun read(): String

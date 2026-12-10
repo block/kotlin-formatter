@@ -6,6 +6,7 @@ import com.intellij.formatting.service.FormattingService
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.psi.PsiFile
+import xyz.block.kotlinformatter.Formatter.FileType
 import xyz.block.kotlinformatter.Ktfmt
 import xyz.block.kotlinformatter.idea.KotlinReformatService.Companion.FORMATTING_IGNORE_FILE
 import java.io.File
@@ -83,7 +84,7 @@ class KotlinReformatService : AsyncDocumentFormattingService() {
       // Wait for the process to complete
       val exitCode = process.waitFor()
       LOG.info("Process exited with code: $exitCode")
-      return when (exitCode) {
+      when (exitCode) {
         3 -> formattedContent
         0 -> {
           LOG.info("Nothing to format")
@@ -95,7 +96,7 @@ class KotlinReformatService : AsyncDocumentFormattingService() {
         }
       }
     } else {
-      Ktfmt().format(request.documentText)
+      Ktfmt().format(request.documentText, FileType.forFileName(file.name))
     }
   }
 

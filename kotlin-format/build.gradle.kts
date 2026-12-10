@@ -12,6 +12,7 @@ plugins {
 dependencies {
   implementation(libs.clikt)
   implementation(libs.cliktCore)
+  implementation(libs.guava) // ktfmt's formatting API references Guava's RangeSet.
   implementation(libs.ktfmt)
 
   testImplementation(libs.junitApi)
