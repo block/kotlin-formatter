@@ -24,9 +24,13 @@ internal object GitStagingService {
       .toSet()
   }
 
-  fun getStagedFormattableObjects(gitRoot: Path, pathFilters: List<Path>): List<Formattable> {
+  fun getStagedFormattableObjects(gitRoot: Path, pathFilters: List<String>): List<Formattable> {
     val formattables = mutableListOf<Formattable>()
-    val parts = GitProcessRunner.run("status", "--porcelain=2", "--untracked-files=no", "-z", workingDir = gitRoot.toFile())
+    val parts = GitProcessRunner.run(
+      "--literal-pathspecs", "status", "--porcelain=2", "--untracked-files=no", "-z", "--",
+      *pathFilters.toTypedArray(),
+      workingDir = gitRoot.toFile(),
+    )
       .trim()
       .split('\u0000')
       .filter { it.isNotEmpty() }
@@ -72,20 +76,15 @@ internal object GitStagingService {
     gitChanges.forEach { gitChange ->
       val path = gitChange.path
       if (gitChange.stagedModificationType in setOf('A', 'C', 'M', 'R') && path.extension == "kt") {
-          if (pathFilters.isEmpty() || pathFilters.any { path.startsWith(it) }) {
-            val blob = FormattableBlob(path, gitChange.mode, gitChange.hash)
-            if (gitChange.unstagedModificationType == '.') {
-              val absolutePath = gitRoot.resolve(path).normalize()
-              formattables.add(FormattableBlobAndFile(
-                blob = blob,
-                file = FormattableFile(absolutePath.toFile(), gitRoot),
-              ))
-            } else {
-              formattables.add(blob)
-            }
-          }
+        val blob = FormattableBlob(path, gitChange.mode, gitChange.hash)
+        if (gitChange.unstagedModificationType == '.') {
+          val absolutePath = gitRoot.resolve(path).normalize()
+          formattables.add(FormattableBlobAndFile(blob, FormattableFile(absolutePath.toFile(), gitRoot)))
+        } else {
+          formattables.add(blob)
         }
       }
+    }
     return formattables
   }
 
@@ -108,22 +107,21 @@ internal object GitStagingService {
     }
   }
 
-  fun getCommittedBlobs(gitRoot: File, commitRef: String): List<FormattableBlob> {
-    val whitespace = Regex("\\s+")
-    return GitProcessRunner.run("ls-tree", "-r", commitRef, workingDir = gitRoot).trim().lines().mapNotNull { line ->
-      val tokens = line.split(whitespace, limit = 4)
-      val mode = tokens[0]
-      val type = tokens[1]
-      val hash = tokens[2]
-      val path = Path(tokens[3])
-
-      // Ignore anything that's not a kotlin file
+  fun getCommittedBlobs(gitRoot: Path, commitRef: String, pathFilters: List<String>): List<FormattableBlob> {
+    val output = GitProcessRunner.run(
+      "--literal-pathspecs", "ls-tree", "-r", "-z", commitRef, "--",
+      *pathFilters.toTypedArray(),
+      workingDir = gitRoot.toFile(),
+    )
+    return output.splitToSequence('\u0000').filter { it.isNotEmpty() }.mapNotNull { entry ->
+      val (mode, type, hash) = entry.substringBefore('\t').split(' ')
+      val path = Path(entry.substringAfter('\t'))
       if (type == "blob" && path.extension == "kt") {
         FormattableBlob(path, mode, hash)
       } else {
         null
       }
-    }
+    }.toList()
   }
 }
 

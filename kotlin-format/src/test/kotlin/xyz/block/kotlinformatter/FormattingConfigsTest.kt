@@ -217,6 +217,55 @@ class FormattingConfigsTest {
     }
   }
 
+  @Test
+  fun `hook paths are literal and can include both files and directories`(@TempDir tempDir: File) {
+    TestUtils.withWorkingDir(tempDir) {
+      GitProcessRunner.run("init")
+      TestUtils.setupGitUser()
+      val selected = tempDir.resolve("-[ab].kt").apply { writeText("val selected = 1") }
+      tempDir.resolve("-a.kt").writeText("")
+      val nested = tempDir.resolve("some dir").apply { mkdir() }.resolve("例.kt").apply { writeText("") }
+      tempDir.resolve("some dir/README.md").writeText("")
+      GitProcessRunner.run("add", ".")
+      val filters = listOf(selected.name, "some dir", "missing.kt")
+      val expected = listOf(selected, nested).map { it.relativeTo(tempDir).toPath() }
+
+      assertThat(FormattingConfigs.forPreCommit(listOf("..")).formattables).isEmpty()
+      val staged = FormattingConfigs.forPreCommit(filters)
+      assertThat(getFormattableBlobPaths(staged.formattables)).containsExactlyInAnyOrderElementsOf(expected)
+
+      GitProcessRunner.run("commit", "-m", "Initial commit")
+      val outside = FormattingConfigs.forPrePush(listOf(".."), dryRun = true, commitRef = "HEAD")
+      assertThat(outside.formattables).isEmpty()
+      val committed = FormattingConfigs.forPrePush(filters, dryRun = true, commitRef = "HEAD")
+      assertThat(getFormattableBlobPaths(committed.formattables)).containsExactlyInAnyOrderElementsOf(expected)
+    }
+  }
+
+  @Test
+  fun `hooks use the staged rename destination and the requested commit independently`(@TempDir tempDir: File) {
+    TestUtils.withWorkingDir(tempDir) {
+      GitProcessRunner.run("init")
+      TestUtils.setupGitUser()
+      tempDir.resolve("Old.kt").writeText("val old = 1")
+      GitProcessRunner.run("add", ".")
+      GitProcessRunner.run("commit", "-m", "Initial commit")
+      val destination = tempDir.resolve("lib").apply { mkdir() }.resolve("New.kt")
+      GitProcessRunner.run("mv", "Old.kt", "lib/New.kt")
+      destination.writeText("val unstaged = 2")
+
+      val staged = FormattingConfigs.forPreCommit(listOf("lib"))
+      assertThat(staged.formattables.single().read()).isEqualTo("val old = 1")
+      assertThat(FormattingConfigs.forPreCommit(listOf("Old.kt")).formattables).isEmpty()
+
+      GitProcessRunner.run("commit", "-m", "Rename")
+      val deleted = FormattingConfigs.forPrePush(listOf("Old.kt"), dryRun = true, commitRef = "HEAD")
+      assertThat(deleted.formattables).isEmpty()
+      val previous = FormattingConfigs.forPrePush(listOf("Old.kt"), dryRun = true, commitRef = "HEAD^")
+      assertThat(previous.formattables.single().read()).isEqualTo("val old = 1")
+    }
+  }
+
   private fun getFormattableBlobPaths(formattables: List<Formattable>) = formattables.map { formattable ->
     when (formattable) {
       is FormattableBlob -> formattable.path
