@@ -30,7 +30,7 @@ jobs:
           scandir: './git-hooks'
 
       - name: Setup java
-        uses: actions/setup-java@v5.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version: 17
