@@ -4,7 +4,6 @@ import java.io.File
 import java.io.InputStream
 import java.nio.file.FileVisitResult
 import java.nio.file.Path
-import java.nio.file.Paths
 import kotlin.io.path.*
 
 /** Configuration for the formatter. */
@@ -16,12 +15,16 @@ internal data class FormattingConfigs private constructor(val formattables: List
     }
 
     fun forPreCommit(paths: List<String>, dryRun: Boolean = false): FormattingConfigs {
-      val files = expandFileNamesFromIndexDirs(paths)
+      val root = Path(GitProcessRunner.run("rev-parse", "--show-toplevel").trim())
+      val filters = gitPathFilters(root, paths)
+      val files = if (filters.isEmpty()) emptyList() else GitStagingService.getStagedFormattableObjects(root, filters)
       return FormattingConfigs(files, dryRun)
     }
 
     fun forPrePush(paths: List<String>, dryRun: Boolean = false, commitRef: String): FormattingConfigs {
-      val files = expandFileNamesFromCommitted(commitRef, paths)
+      val root = Path(GitProcessRunner.run("rev-parse", "--show-toplevel").trim())
+      val filters = gitPathFilters(root, paths)
+      val files = if (filters.isEmpty()) emptyList() else GitStagingService.getCommittedBlobs(root, commitRef, filters)
       return FormattingConfigs(files, dryRun)
     }
 
@@ -29,53 +32,14 @@ internal data class FormattingConfigs private constructor(val formattables: List
       return FormattingConfigs(listOf(FormattableStdStreams(inputStream, output)), false)
     }
 
-    private fun expandFileNamesFromIndexDirs(paths: List<String>): List<Formattable> {
-      val rootPath = Paths.get(GitProcessRunner.run("rev-parse", "--show-toplevel").trim())
-
-      var gitRelativePaths =
-        paths.map {
-          // Note that rootPath is the canonical path (because git always returns the canonicalized
-          // path), so we need to ensure we canonicalize our given path before making it relative to
-          // rootPath.
-          File(System.getProperty("user.dir")).resolve(it).canonicalFile.toPath().relativeTo(rootPath)
-        }
-      if (gitRelativePaths.any { it.name == "" }) {
-        // If any of the given paths turned out to be the same as the rootPath, then the
-        // corresponding entry in gitRelativePaths will be the "empty path" (""),
-        // which is detectable by checking the name is empty.
-        // In that case, we will want to process all files in the repository, so we clear the list
-        // of paths.
-        gitRelativePaths = emptyList()
+    private fun gitPathFilters(root: Path, paths: List<String>): List<String> {
+      if (paths.isEmpty()) return listOf(".")
+      val workingDir = File(System.getProperty("user.dir"))
+      return paths.mapNotNull { path ->
+        val resolved = workingDir.resolve(path).canonicalFile.toPath()
+        if (resolved == root) return listOf(".")
+        if (resolved.startsWith(root)) resolved.relativeTo(root).invariantSeparatorsPathString else null
       }
-
-      val formattables = GitStagingService.getStagedFormattableObjects(rootPath, gitRelativePaths)
-      return formattables
-    }
-
-    private fun expandFileNamesFromCommitted(commitRef: String, paths: List<String>): List<Formattable> {
-      val rootPath = Paths.get(GitProcessRunner.run("rev-parse", "--show-toplevel").trim())
-
-      var gitRelativePaths =
-        paths.map {
-          // Note that rootPath is the canonical path (because git always returns the canonicalized
-          // path), so we need to ensure we canonicalize our given path before making it relative to
-          // rootPath.
-          File(System.getProperty("user.dir")).resolve(it).canonicalFile.toPath().relativeTo(rootPath)
-        }
-      if (gitRelativePaths.any { it.name == "" }) {
-        // If any of the given paths turned out to be the same as the rootPath, then the
-        // corresponding entry in gitRelativePaths will be the "empty path" (""),
-        // which is detectable by checking the name is empty.
-        // In that case, we will want to process all files in the repository, so we clear the list
-        // of paths.
-        gitRelativePaths = emptyList()
-      }
-
-      val formattableBlobs =
-        GitStagingService.getCommittedBlobs(rootPath.toFile(), commitRef).filter { blob ->
-          gitRelativePaths.isEmpty() || gitRelativePaths.any { blob.path.startsWith(it) }
-        }
-      return formattableBlobs
     }
 
     @OptIn(ExperimentalPathApi::class)
