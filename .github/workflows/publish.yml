@@ -16,7 +16,7 @@ jobs:
       version: ${{ steps.release_version.outputs.version }}
     steps:
       - name: Checkout the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Extract release version
         id: release_version
@@ -43,7 +43,7 @@ jobs:
 
     steps:
       - name: Checkout the repo
-        uses: actions/checkout@v6.0.2
+        uses: actions/checkout@v7.0.1
 
       - name: Run shellcheck
         uses: ludeeus/action-shellcheck@2.0.0
